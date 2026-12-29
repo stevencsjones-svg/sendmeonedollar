@@ -1,0 +1,13 @@
+{
+  // Counts real dollars for sendmeonedollar.org. The site itself stays on GitHub Pages;
+  // this Worker only answers sendmeonedollar.org/api/*
+  "name": "sendmeonedollar-counter",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "sendmeonedollar.org/api/*", "zone_name": "sendmeonedollar.org" }],
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "DollarCounter" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DollarCounter"] }],
+  // Keep values set in the dashboard when this redeploys
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

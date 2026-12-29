@@ -112,7 +112,7 @@
       "name": "Can I send more than a dollar?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "You can. The site is named after one dollar out of modesty, not law. PayPal will happily let you change the amount. One dollar is, and always will be, plenty."
+        "text": "No. The button sends exactly one dollar. It's in the name. If you feel strongly about it, you can come back and do it again."
       }
     }
   ]
@@ -252,6 +252,30 @@
   .qa p { color: #333; font-size: 0.98rem; }
   .qa a { color: #00a846; font-weight: 600; }
 
+  .count { font-size: 0.95rem; color: #00863a; font-weight: 600; }
+
+  .receipt {
+    display: block;
+    width: 100%;
+    max-width: 250px;
+    height: auto;
+    margin: 4px auto 12px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.14);
+  }
+
+  .share-section {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 0 20px 45px;
+    text-align: center;
+  }
+  .share-section h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.4rem, 5vw, 1.8rem);
+    margin-bottom: 4px;
+  }
+  .share-section .sub { color: #555; font-size: 0.95rem; margin-bottom: 14px; }
+
   footer {
     text-align: center;
     font-size: 0.9rem;
@@ -269,7 +293,8 @@
       <div class="emoji">💵</div>
       <h1>Send Me One Dollar.</h1>
       <p class="blurb">I built a website. The website asks for a dollar. You're on the website.</p>
-      <div id="paypal-button-container" onclick="gtag('event', 'click_pay_button', {'event_category': 'engagement', 'event_label': 'paypal_checkout', 'value': 1})"></div>
+      <p class="count" id="count" hidden></p>
+      <div id="paypal-button-container"></div>
       <button class="hero-share" type="button" onclick="shareSite(this)">📤 Share this with someone</button>
       <a class="scroll-hint" href="#faq">↓ wait, who are you?</a>
     </main>
@@ -305,16 +330,26 @@
 
     <div class="qa">
       <h3>Can I send more than a dollar?</h3>
-      <p>You can. The site is named after one dollar out of modesty, not law — PayPal will happily let you change the amount. No pressure, though. One dollar is, and always will be, plenty.</p>
+      <p>No. The button sends exactly one dollar. It's in the name. If you feel strongly about it, you can come back and do it again.</p>
     </div>
+  </section>
+
+  <section class="share-section" id="share">
+    <h2>Not sending a dollar? Fine.</h2>
+    <p class="sub">Someone you know has a dollar.</p>
+    <div class="share-row" id="share-row-site"></div>
   </section>
 
   <footer>That's it. That's the whole site.<br /><a href="/privacy.html">Privacy Policy</a></footer>
 
   <script>
-  var SHARE_URL = 'https://sendmeonedollar.org';
-  var SHARE_TEXT = 'I just sent a stranger $1 on sendmeonedollar.org. No reason. It was weirdly satisfying. Your turn:';
-  var SITE_SHARE_TEXT = 'A website that just asks you to send one dollar. No product, no catch — possibly the most honest site on the internet:';
+  var BASE_URL = 'https://sendmeonedollar.org';
+  var SITE_SHARE_TEXT = 'This website just asks you to send it one dollar. That\'s the whole website.';
+
+  // Tag shared links so Analytics can tell which button brought people in
+  function shareUrl(source) {
+    return BASE_URL + '/?utm_source=' + source + '&utm_medium=social&utm_campaign=share_button';
+  }
 
   function escHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -328,54 +363,152 @@
   window.trackShare = trackShare;
 
   window.copyDollarLink = function (btn) {
-    navigator.clipboard.writeText(SHARE_URL).then(function () {
-      var old = btn.innerHTML;
+    var old = btn.innerHTML;
+    navigator.clipboard.writeText(shareUrl('copy_link')).then(function () {
       btn.innerHTML = '✅ Copied!';
       trackShare('copy_link');
-      setTimeout(function () { btn.innerHTML = old; }, 1800);
     }).catch(function () {
-      btn.innerHTML = '⚠️ Press Ctrl+C';
+      btn.innerHTML = '⚠️ Couldn\'t copy';
+    }).then(function () {
+      setTimeout(function () { btn.innerHTML = old; }, 1800);
     });
   };
 
-  // Hero share button: native share sheet on mobile, copy-link fallback elsewhere.
-  window.shareSite = function (btn) {
+  // Hero share button: native share sheet on phones; elsewhere, jump to the share buttons.
+  window.shareSite = function () {
     if (navigator.share) {
-      navigator.share({ title: 'Send Me One Dollar', text: SITE_SHARE_TEXT, url: SHARE_URL })
+      navigator.share({ title: 'Send Me One Dollar', text: SITE_SHARE_TEXT, url: shareUrl('share_sheet') })
         .then(function () { trackShare('web_share'); })
-        .catch(function () { /* user cancelled the share sheet — do nothing */ });
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(SHARE_URL).then(function () {
-        var old = btn.innerHTML;
-        btn.innerHTML = '✅ Link copied — paste it to a friend';
-        trackShare('copy_link_hero');
-        setTimeout(function () { btn.innerHTML = old; }, 2400);
-      }).catch(function () {
-        btn.innerHTML = '⚠️ Press Ctrl+C to copy';
-      });
+        .catch(function () { /* cancelled */ });
+    } else {
+      document.getElementById('share').scrollIntoView({ behavior: 'smooth' });
     }
   };
 
-  function thanksHtml(name) {
-    var msg = encodeURIComponent(SHARE_TEXT + ' ' + SHARE_URL);
-    var url = encodeURIComponent(SHARE_URL);
-    var title = encodeURIComponent('I sent a stranger one dollar for no reason');
-    var wa = 'https://wa.me/?text=' + msg;
-    var x = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(SHARE_TEXT) + '&url=' + url;
-    var fb = 'https://www.facebook.com/sharer/sharer.php?u=' + url;
-    var rd = 'https://www.reddit.com/submit?url=' + url + '&title=' + title;
-    return '' +
+  // LinkedIn and Facebook only accept a link; they take the title and image from the page's tags.
+  function shareRowHtml(text, title) {
+    var enc = encodeURIComponent;
+    var links = [
+      ['whatsapp', '💬 WhatsApp', 'https://wa.me/?text=' + enc(text + ' ' + shareUrl('whatsapp'))],
+      ['x', '✖ X', 'https://twitter.com/intent/tweet?text=' + enc(text) + '&url=' + enc(shareUrl('x'))],
+      ['linkedin', '💼 LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(shareUrl('linkedin'))],
+      ['facebook', '📘 Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(shareUrl('facebook'))],
+      ['reddit', '👽 Reddit', 'https://www.reddit.com/submit?url=' + enc(shareUrl('reddit')) + '&title=' + enc(title)]
+    ];
+    return links.map(function (l) {
+      return '<a class="share-btn" href="' + escHtml(l[2]) + '" target="_blank" rel="noopener" onclick="trackShare(\'' + l[0] + '\')">' + l[1] + '</a>';
+    }).join('') + '<button class="share-btn" type="button" onclick="copyDollarLink(this)">🔗 Copy link</button>';
+  }
+  document.getElementById('share-row-site').innerHTML =
+    shareRowHtml(SITE_SHARE_TEXT, 'This website just asks you to send it one dollar');
+
+  // ---- The counter ---- real payments only, checked with PayPal by counter/. Hidden if unavailable.
+  function showCount(n) {
+    var el = document.getElementById('count');
+    el.textContent = n === 0
+      ? 'Nobody has sent one yet. You could be dollar #1.'
+      : n.toLocaleString('en-US') + (n === 1 ? ' dollar' : ' dollars') + ' so far. Yours would be #' + (n + 1).toLocaleString('en-US') + '.';
+    el.hidden = false;
+  }
+  fetch('/api/count')
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) { if (d && typeof d.count === 'number') showCount(d.count); })
+    .catch(function () { /* no counter, no problem */ });
+
+  // ---- The receipt ---- drawn in the browser; contains no payment details.
+  var receiptFile = null;
+  function drawReceipt(number) {
+    var W = 720, H = 900, c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d'), mono = '"Courier New", Courier, monospace';
+    g.fillStyle = '#fffef9'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#111';
+    function mid(t, y, font) { g.font = font; g.textAlign = 'center'; g.fillText(t, W / 2, y); }
+    function row(l, r, y, bold) {
+      g.font = (bold ? 'bold ' : '') + '32px ' + mono;
+      g.textAlign = 'left'; g.fillText(l, 60, y);
+      g.textAlign = 'right'; g.fillText(r, W - 60, y);
+    }
+    function rule(y) {
+      g.strokeStyle = '#111'; g.lineWidth = 2; g.setLineDash([10, 8]);
+      g.beginPath(); g.moveTo(60, y); g.lineTo(W - 60, y); g.stroke();
+    }
+    mid('SENDMEONEDOLLAR.ORG', 100, 'bold 42px ' + mono);
+    mid('OFFICIAL RECEIPT', 148, '28px ' + mono);
+    rule(190);
+    row('1 x Nothing', '$1.00', 250);
+    row('Shipping', 'None', 300);
+    row('Refund policy', 'Ask nicely', 350);
+    rule(395);
+    row('TOTAL', '$1.00', 450, true);
+    rule(490);
+    if (number) {
+      mid('I was dollar', 565, '32px ' + mono);
+      g.fillStyle = '#00a846';
+      mid('#' + number.toLocaleString('en-US'), 695, 'bold 130px Georgia, serif');
+    } else {
+      g.fillStyle = '#00a846';
+      mid('PAID', 670, 'bold 130px Georgia, serif');
+    }
+    g.fillStyle = '#111';
+    mid('No reason was given.', 775, '30px ' + mono);
+    mid('Thank you for your dollar.', 820, '30px ' + mono);
+    return c;
+  }
+
+  window.saveReceipt = function () {
+    if (!receiptFile) return;
+    if (navigator.canShare && navigator.canShare({ files: [receiptFile] })) {
+      navigator.share({ files: [receiptFile], text: 'sendmeonedollar.org' })
+        .then(function () { trackShare('receipt'); })
+        .catch(function () { /* cancelled */ });
+      return;
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(receiptFile);
+    a.download = receiptFile.name;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    trackShare('receipt');
+  };
+
+  function showThanks(name, number) {
+    var text = number
+      ? 'I was dollar #' + number.toLocaleString('en-US') + ' on this website. It asks for a dollar. That\'s the whole website.'
+      : 'I just sent a dollar to a website that asks for a dollar. That\'s the whole website.';
+    var canvas = drawReceipt(number);
+    document.querySelector('.hero-share').hidden = true; // the receipt has its own share buttons
+    document.getElementById('paypal-button-container').innerHTML =
       '<div class="thanks">' +
-        '<h3>✅ Thank you, ' + escHtml(name) + '.<br />You\'re officially a good person.</h3>' +
-        '<p class="sub">Now make someone else do it 👇</p>' +
+        '<h3>Thank you, ' + escHtml(name) + '.' + (number ? '<br />You were dollar #' + number.toLocaleString('en-US') + '.' : '') + '</h3>' +
+        '<p class="sub">Here\'s your receipt for nothing.</p>' +
+        '<img class="receipt" alt="Receipt: one nothing, one dollar" src="' + canvas.toDataURL('image/png') + '" />' +
         '<div class="share-row">' +
-          '<a class="share-btn" href="' + wa + '" target="_blank" rel="noopener" onclick="trackShare(\'whatsapp\')">💬 WhatsApp</a>' +
-          '<button class="share-btn" type="button" onclick="copyDollarLink(this)">🔗 Copy link</button>' +
-          '<a class="share-btn" href="' + fb + '" target="_blank" rel="noopener" onclick="trackShare(\'facebook\')">📘 Facebook</a>' +
-          '<a class="share-btn" href="' + rd + '" target="_blank" rel="noopener" onclick="trackShare(\'reddit\')">👽 Reddit</a>' +
-          '<a class="share-btn" href="' + x + '" target="_blank" rel="noopener" onclick="trackShare(\'x\')">✖ X</a>' +
+          '<button class="share-btn" type="button" onclick="saveReceipt()">🧾 Share receipt</button>' +
+          shareRowHtml(text, 'I sent a dollar to a website that just asks for a dollar') +
         '</div>' +
       '</div>';
+    canvas.toBlob(function (b) {
+      receiptFile = new File([b], 'one-dollar-receipt.png', { type: 'image/png' });
+    }, 'image/png');
+    if (number) {
+      var el = document.getElementById('count');
+      el.textContent = number.toLocaleString('en-US') + (number === 1 ? ' dollar' : ' dollars') + ' so far. That last one was you.';
+      el.hidden = false;
+    }
+  }
+
+  // Ask the counter which dollar this was. Gives up after 8 seconds; the thank-you shows either way.
+  function recordDollar(orderID) {
+    var ask = fetch('/api/record', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ orderID: orderID })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return d && d.number ? d.number : null; })
+      .catch(function () { return null; });
+    var giveUp = new Promise(function (done) { setTimeout(function () { done(null); }, 8000); });
+    return Promise.race([ask, giveUp]);
   }
 
   paypal.Buttons({
@@ -384,6 +517,9 @@
       color: 'gold',
       shape: 'rect',
       label: 'pay'
+    },
+    onClick: function() {
+      if (window.gtag) gtag('event', 'click_pay_button', { value: 1, currency: 'USD' });
     },
     createOrder: function(data, actions) {
       return actions.order.create({
@@ -400,7 +536,11 @@
       return actions.order.capture().then(function(details) {
         var name = (details && details.payer && details.payer.name && details.payer.name.given_name)
           ? details.payer.name.given_name : 'friend';
-        document.getElementById('paypal-button-container').innerHTML = thanksHtml(name);
+        if (window.gtag) gtag('event', 'purchase', {
+          transaction_id: data.orderID, value: 1, currency: 'USD',
+          items: [{ item_id: 'nothing', item_name: 'Nothing', price: 1, quantity: 1 }]
+        });
+        return recordDollar(data.orderID).then(function(number) { showThanks(name, number); });
       });
     },
     onError: function(err) {
